@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/icon.png" alt="Suitrun" width="96" height="96" />
+  <img src="docs/assets/icon.png" alt="Suitrun" width="96" height="96" />
 </p>
 
 <h1 align="center">Suitrun</h1>
@@ -87,9 +87,13 @@ sequenceDiagram
 
 Compose services (`docker-compose.yml`): **db** (`pgvector/pgvector:0.8.7-pg16`), **app** (`suitrun serve`), **worker** (`suitrun worker --interval-secs 5`). Local compose publishes app on `:8080`. Production adds **Caddy** via `docker-compose.prod.yml` ([deployment](docs/deployment.md)).
 
-| Dashboard | Triage | Execution |
-|:---------:|:------:|:---------:|
-| ![Dashboard](docs/images/dashboard.webp) | ![Triage](docs/images/triage.webp) | ![Execution](docs/images/execution.webp) |
+| Dashboard | Repository | Execution |
+|:---------:|:----------:|:---------:|
+| ![Dashboard](docs/assets/screenshots/dashboard.webp) | ![Repository](docs/assets/screenshots/repository.webp) | ![Execution](docs/assets/screenshots/execution.webp) |
+
+| Triage | Visual evidence | API (`/docs`) |
+|:------:|:---------------:|:-------------:|
+| ![Triage](docs/assets/screenshots/triage.webp) | ![Visual evidence](docs/assets/screenshots/visual-evidence.webp) | ![Swagger](docs/assets/screenshots/swagger.webp) |
 
 ## Quick start
 
@@ -205,7 +209,7 @@ jobs:
 
 With `comment: true`, the Action runs `suitrun-cli runs summary --format markdown --wait-clusters-secs 10` and posts or updates one bot comment (marker `<!-- suitrun-summary -->`). Sample rendered from that formatter:
 
-![PR summary comment](docs/images/pr-comment.png)
+![PR summary comment](docs/assets/screenshots/pr-comment.png)
 
 Full CI guide: [`docs/ci-integration.md`](docs/ci-integration.md). Report shapes: [`docs/import-formats.md`](docs/import-formats.md). Live Playwright streaming (optional package): [`packages/playwright-reporter`](packages/playwright-reporter).
 
