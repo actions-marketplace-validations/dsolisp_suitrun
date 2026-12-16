@@ -38,21 +38,23 @@ CI talks to the HTTP API with a scoped token. The [Suitrun results](https://gith
 ```mermaid
 flowchart LR
   subgraph runners [CI runners]
-    GHA[GitHub Action<br/>Suitrun results]
+    GHA["GitHub Action<br/>Suitrun results"]
     CLI[suitrun-cli]
     GHA --> CLI
   end
   subgraph host [Self-hosted stack]
-    Caddy[Caddy TLS]
-    App[suitrun serve<br/>API + web]
-    Worker[suitrun worker<br/>job_queue]
-    PG[(Postgres 16<br/>+ pgvector)]
+    Caddy[Caddy TLS - prod]
+    App["suitrun serve<br/>API + web"]
+    Worker["suitrun worker<br/>job_queue"]
+    PG[("Postgres 16<br/>+ pgvector")]
     Caddy --> App
     App --> PG
     Worker --> PG
   end
-  CLI -->|HTTPS Bearer token| Caddy
-  Browser[Browser / agents] --> Caddy
+  CLI -->|Bearer token| App
+  CLI -.->|HTTPS| Caddy
+  Browser[Browser] --> App
+  Browser -.-> Caddy
 ```
 
 ```mermaid
@@ -61,24 +63,29 @@ sequenceDiagram
   participant Act as Suitrun results
   participant Cli as suitrun-cli
   participant API as suitrun serve
+  participant DB as Postgres
   participant W as suitrun worker
-  CI->>Act: uses dsolisp/suitrun@v0.2.0
-  Act->>Cli: download linux amd64 asset (or cli-path)
-  Act->>Cli: runs create (optional)
-  Cli->>API: POST /projects/{id}/runs
-  Act->>Cli: results import-junit|import-playwright
-  Cli->>API: POST /runs/{id}/results/bulk
-  Act->>Cli: runs close (default)
-  Cli->>API: PUT /runs/{id} status=closed
-  API->>W: enqueue triage job
-  W->>API: cluster failures / flake stats
-  opt comment=true on pull_request
-    Act->>Cli: runs summary --format markdown
+  CI->>Act: dsolisp/suitrun@v0.2.0
+  Act->>Cli: download linux amd64 asset or cli-path
+  opt project-id set
+    Act->>Cli: runs create
+    Cli->>API: "POST /api/v1/projects/{id}/runs"
+  end
+  Act->>Cli: results import-junit or import-playwright
+  Cli->>API: "POST /api/v1/runs/{id}/results/bulk"
+  opt close-run true
+    Act->>Cli: runs close
+    Cli->>API: "PUT /api/v1/runs/{id}"
+    API->>DB: enqueue triage job
+  end
+  W->>DB: claim triage / cluster failures
+  opt comment true on pull_request
+    Act->>Cli: runs summary --format markdown --wait-clusters-secs 10
     Act->>CI: sticky PR comment
   end
 ```
 
-Compose services (`docker-compose.yml`): **db** (`pgvector/pgvector:0.8.7-pg16`), **app** (`suitrun serve`), **worker** (`suitrun worker --interval-secs 5`). Production adds **Caddy** via `docker-compose.prod.yml` ([deployment](docs/deployment.md)).
+Compose services (`docker-compose.yml`): **db** (`pgvector/pgvector:0.8.7-pg16`), **app** (`suitrun serve`), **worker** (`suitrun worker --interval-secs 5`). Local compose publishes app on `:8080`. Production adds **Caddy** via `docker-compose.prod.yml` ([deployment](docs/deployment.md)).
 
 | Dashboard | Triage | Execution |
 |:---------:|:------:|:---------:|
@@ -111,7 +118,7 @@ Image: `ghcr.io/dsolisp/suitrun:${SUITRUN_VERSION:-latest}`. New GHCR packages s
 | Swagger | [http://localhost:8080/docs](http://localhost:8080/docs) |
 | Health | `GET /api/v1/health` |
 
-Outside `dev`/`test`, `suitrun serve` refuses a default or short admin password — set `SUITRUN_ADMIN_PASSWORD` (≥12 chars). Walkthrough: [`docs/getting-started.md`](docs/getting-started.md).
+Outside `dev`/`test`, `suitrun serve` refuses a default or short admin password. Set `SUITRUN_ADMIN_PASSWORD` to at least 12 characters. Walkthrough: [`docs/getting-started.md`](docs/getting-started.md).
 
 ## GitHub Action
 
@@ -188,7 +195,7 @@ jobs:
 | `close-run` | no | `true` | Close run after import (enqueues triage) |
 | `cli-path` | no | | Local executable; skips release download |
 | `comment` | no | `false` | Sticky PR summary (`pull_request` only; needs `pull-requests: write`) |
-| `base-run-id` | no | | Baseline run for “newly failing” in the comment |
+| `base-run-id` | no | | Baseline run for newly-failing section in the comment |
 
 | Output | Description |
 |--------|-------------|
@@ -196,7 +203,7 @@ jobs:
 | `matched` | Matched results from the bulk response |
 | `unmatched` | Unmatched result count |
 
-With `comment: true`, the Action runs `suitrun-cli runs summary --format markdown` and posts or updates one bot comment (marker `<!-- suitrun-summary -->`). Sample rendered from that formatter:
+With `comment: true`, the Action runs `suitrun-cli runs summary --format markdown --wait-clusters-secs 10` and posts or updates one bot comment (marker `<!-- suitrun-summary -->`). Sample rendered from that formatter:
 
 ![PR summary comment](docs/images/pr-comment.png)
 
@@ -213,8 +220,9 @@ curl -fsSL -o suitrun-cli \
 chmod +x suitrun-cli
 
 export SUITRUN_URL=https://suitrun.example
-export SUITRUN_TOKEN=…   # or pass --url / --token
+export SUITRUN_TOKEN=...   # or pass --url / --token
 
+# create-token needs a session Bearer from login (not a long-lived API token).
 ./suitrun-cli auth create-token --name ci --scopes results.write,runs.write --project-id "$PROJECT_ID"
 ./suitrun-cli runs create --project-id "$PROJECT_ID" --name "ci-$(date +%Y%m%d)"
 ./suitrun-cli results import-junit --run-id "$RUN_ID" --file reports/junit.xml --strict
@@ -236,7 +244,7 @@ Verified against `crates/suitrun-server/src/config.rs` and `.env.example`:
 | `SUITRUN_ATTACHMENT_DIR` | Attachment storage path |
 | `SUITRUN_WEB_DIST` | Built web UI directory (image sets `/app/web`) |
 | `SUITRUN_ADMIN_EMAIL` | Bootstrap admin email |
-| `SUITRUN_ADMIN_PASSWORD` | Bootstrap admin password (≥12 chars outside `dev`/`test`) |
+| `SUITRUN_ADMIN_PASSWORD` | Bootstrap admin password (at least 12 characters outside `dev`/`test`) |
 | `SUITRUN_PUBLIC_URL` | Public base URL (OIDC callbacks; prod compose) |
 | `SUITRUN_OIDC_*` | Optional OIDC (`ISSUER`, `CLIENT_ID`, `CLIENT_SECRET`, `ALLOWED_DOMAINS`) |
 | `SUITRUN_AI_*` | Optional LLM labeling (`ENABLED`, `BASE_URL`, `MODEL`, `EMBEDDING_MODEL`, `API_KEY`, `TIMEOUT_SECS`) |
@@ -249,7 +257,7 @@ CLI: `SUITRUN_URL`, `SUITRUN_TOKEN` (and optional `SUITRUN_ENV` for result conte
 
 ## Development
 
-Requires Rust **1.85+**, Node **22+**, Postgres **16+** (pgvector for embeddings).
+Requires a current Rust stable toolchain (CI uses `dtolnay/rust-toolchain@stable`; the Docker builder image is `rust:1.89-bookworm`), Node **22+**, and Postgres **16+** with pgvector (compose pins `pgvector/pgvector:0.8.7-pg16`).
 
 ```bash
 cp .env.example .env
@@ -294,4 +302,4 @@ OpenAPI: [`openapi/openapi.json`](openapi/openapi.json). Regenerate client: `npm
 
 ## License
 
-[Apache License 2.0](LICENSE). Clean-room implementation — no TestLink or TestRail code, assets, or branding.
+[Apache License 2.0](LICENSE). Clean-room implementation. No TestLink or TestRail code, assets, or branding.
