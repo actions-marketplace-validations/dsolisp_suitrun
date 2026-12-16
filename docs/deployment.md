@@ -20,7 +20,7 @@ export POSTGRES_PASSWORD='choose-a-db-password'
 
 ```bash
 # Optional pin; omit to use :latest (stable tags only — prereleases do not move :latest)
-export SUITRUN_VERSION=0.1.0
+export SUITRUN_VERSION=0.2.0
 
 docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
@@ -28,10 +28,10 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
 Image: `ghcr.io/dsolisp/suitrun:${SUITRUN_VERSION:-latest}` (built from the repo `Dockerfile` on each `v*` tag). New GHCR packages start **private** until you set visibility to Public under the repo’s Packages settings. Local `docker compose up` still builds from source via `docker-compose.override.yml`.
 
-Upgrade:
+Upgrade (bump `SUITRUN_VERSION` or leave unset for `:latest`):
 
 ```bash
-export SUITRUN_VERSION=0.2.0   # or leave unset for :latest
+export SUITRUN_VERSION=0.2.0
 docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```

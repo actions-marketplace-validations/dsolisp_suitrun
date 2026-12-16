@@ -78,7 +78,7 @@ runs:
         fi
         TAG="${ACTION_REF}"
         if [[ -z "${TAG}" ]]; then
-          echo "::error::Cannot resolve action version (github.action_ref is empty). Pass cli-path, or use a released tag such as dsolisp/suitrun@v0.1.0."
+          echo "::error::Cannot resolve action version (github.action_ref is empty). Pass cli-path, or use a released tag such as dsolisp/suitrun@v0.2.0."
           exit 1
         fi
         DEST="${RUNNER_TEMP}/suitrun-cli"
