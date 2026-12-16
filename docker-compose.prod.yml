@@ -4,7 +4,7 @@
 #   export SUITRUN_PUBLIC_URL=https://suitrun.example
 #   export SUITRUN_ADMIN_PASSWORD='…'   # ≥12 chars, not the bootstrap default
 #   export POSTGRES_PASSWORD='…'
-#   export SUITRUN_VERSION=0.1.0        # optional; defaults to latest
+#   export SUITRUN_VERSION=0.2.0        # optional; defaults to latest
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #

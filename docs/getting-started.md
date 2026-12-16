@@ -14,7 +14,7 @@ On a clean host without a Rust toolchain, pull the published image instead:
 
 ```bash
 # Optional pin; defaults to :latest
-export SUITRUN_VERSION=0.1.0
+export SUITRUN_VERSION=0.2.0
 docker compose -f docker-compose.yml pull
 docker compose -f docker-compose.yml up -d
 ```
@@ -64,4 +64,4 @@ Execute in the UI (status shortcuts on the execution page) or ingest from CI ([c
 
 `GET /api/v1/runs/{id}/compare?base={run_id}` (reports.view) diffs tests by `case_id` into `newly_failing`, `fixed`, `still_failing`, `only_in_head`, and `only_in_base`. Both runs must share a project. The run page has a **Compare with…** selector; CLI: `suitrun-cli runs compare --run-id … --base …`.
 
-![Dashboard](assets/screenshots/dashboard.webp)
+![Dashboard](images/dashboard.webp)

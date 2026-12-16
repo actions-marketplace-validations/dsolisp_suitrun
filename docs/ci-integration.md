@@ -8,7 +8,7 @@ Suitrun accepts automated results over HTTP with scoped API tokens. Prefer the o
 
 The action only ships `suitrun-cli`, the HTTP client. It does not run Suitrun. You need a running Suitrun server at a URL that GitHub runners can reach. GitHub-hosted runners cannot use `localhost`. For production HTTPS, follow [Deployment](deployment.md) (`docker compose` behind Caddy). For local tryouts, use [Getting started](getting-started.md) (`docker compose up --build`) and expose the server with a tunnel (for example `cloudflared tunnel --url http://localhost:8080`), or use a self-hosted runner on the same machine. Closing the run needs the `worker` running for triage — Docker Compose already includes it.
 
-Pin a published `v*` tag (for example `@v0.1.0`). The action downloads the `suitrun-cli` linux amd64 asset for that same tag (`github.action_ref`), so the Action and CLI versions match. Releases are published by `.github/workflows/release.yml` on `v*` tags.
+Pin a published `v*` tag (for example `@v0.2.0`). The action downloads the `suitrun-cli` linux amd64 asset (`suitrun-cli-x86_64-unknown-linux-gnu`) for that same tag (`github.action_ref`), so the Action and CLI versions match. Use Linux x86_64 runners, or pass `cli-path`. Releases are published by `.github/workflows/release.yml` on `v*` tags.
 
 ### Basic use case
 
@@ -31,7 +31,7 @@ jobs:
       - name: Report to Suitrun
         # Run even when the test step failed — that is when results matter most.
         if: always()
-        uses: dsolisp/suitrun@v0.1.0
+        uses: dsolisp/suitrun@v0.2.0
         with:
           url: ${{ secrets.SUITRUN_URL }}
           token: ${{ secrets.SUITRUN_TOKEN }}
@@ -73,7 +73,7 @@ jobs:
       pull-requests: write
     steps:
       # … tests …
-      - uses: dsolisp/suitrun@v0.1.0
+      - uses: dsolisp/suitrun@v0.2.0
         if: always()
         with:
           url: ${{ secrets.SUITRUN_URL }}
