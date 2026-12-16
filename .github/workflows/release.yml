@@ -13,6 +13,9 @@ on:
       - "Dockerfile"
       - "scripts/docker-smoke.sh"
 
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
 permissions:
   contents: read
 
@@ -47,9 +50,11 @@ jobs:
           - platform: linux/amd64
             runner: ubuntu-latest
             scope: amd64
+            arch: x86_64
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
             scope: arm64
+            arch: aarch64
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -57,13 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Confirm native arch
-        run: |
-          uname -m
-          case "${{ matrix.scope }}" in
-            amd64) test "$(uname -m)" = "x86_64" ;;
-            arm64) test "$(uname -m)" = "aarch64" ;;
-            *) echo "unknown scope"; exit 1 ;;
-          esac
+        run: test "$(uname -m)" = "${{ matrix.arch }}"
       - uses: docker/setup-buildx-action@v3
       - name: Build ${{ matrix.platform }}
         uses: docker/build-push-action@v6
@@ -83,10 +82,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Image name
-        if: github.event_name == 'push'
-        id: image
-        run: echo "name=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       - name: Push ${{ matrix.platform }} by digest
         if: github.event_name == 'push'
         id: push
@@ -94,7 +89,7 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.scope }}
           cache-to: type=gha,mode=max,scope=${{ matrix.scope }}
       - name: Export digest
@@ -115,7 +110,7 @@ jobs:
 
   merge-image:
     if: github.event_name == 'push'
-    needs: image
+    needs: [build-cli, image]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -132,13 +127,10 @@ jobs:
           path: /tmp/digests
           pattern: digests-*
           merge-multiple: true
-      - name: Image name
-        id: image
-        run: echo "name=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
       - uses: docker/metadata-action@v5
         id: meta
         with:
-          images: ${{ steps.image.outputs.name }}
+          images: ${{ env.IMAGE }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -146,16 +138,12 @@ jobs:
             latest=auto
       - name: Create multi-arch manifest
         working-directory: /tmp/digests
-        env:
-          IMAGE: ${{ steps.image.outputs.name }}
         run: |
           set -euo pipefail
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<<"$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf "${IMAGE}@sha256:%s " *)
       - name: Inspect manifest
-        env:
-          IMAGE: ${{ steps.image.outputs.name }}
         run: docker buildx imagetools inspect "${IMAGE}:${{ steps.meta.outputs.version }}"
 
   publish-cli:
